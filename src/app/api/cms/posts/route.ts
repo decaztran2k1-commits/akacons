@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { CMS_EDITOR_ROLES, requireApiRole } from '@/lib/auth/authorization';
 import { postInputSchema } from '@/lib/cms/post-schema';
+import { revalidatePublishedArticle } from '@/lib/cms/public-revalidation';
 import { createClient } from '@/lib/supabase/server';
 
 export async function GET(request: NextRequest) {
@@ -31,5 +32,6 @@ export async function POST(request: Request) {
     author_id: authorization.user.id, editor_id: authorization.user.id, seo_title: value.seoTitle || null, meta_description: value.metaDescription || null, canonical_url: value.canonicalUrl || null, og_title: value.ogTitle || null, og_description: value.ogDescription || null, og_image_url: value.ogImageUrl || null,
   }).select('id').single();
   if (error) return NextResponse.json({ error: error.code === '23505' ? 'Slug đã tồn tại.' : 'Không thể tạo bài viết.' }, { status: 500 });
+  if (publishNow) revalidatePublishedArticle(value.slug);
   return NextResponse.json({ id: data.id }, { status: 201 });
 }

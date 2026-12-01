@@ -1,0 +1,25 @@
+AKACONS – TRANG CHI TIẾT CÔNG TRÌNH ĐÃ HOÀN THIỆN
+Xuất từ bản thiết kế website ngày 02/11/2026
+
+CẤU TRÚC THƯ MỤC
+- index.html ............ Trang danh sách "Công trình đã hoàn thiện" (8 dự án)
+- du-an/*.html .......... 8 trang chi tiết, mỗi dự án một file
+- img/<ten-du-an>/ ...... anh-dai-dien.jpg (ảnh lớn đầu trang) và 01.jpg, 02.jpg... (thư viện ảnh)
+- img/logo/ ............. Logo ngang trắng
+- assets/style.css ...... Toàn bộ định dạng
+- assets/script.js ...... Xem ảnh lớn, hiệu ứng hiện dần, thanh đầu trang
+
+XEM THỬ
+Mở file index.html bằng trình duyệt (Chrome, Safari, Edge), không cần cài đặt gì.
+Phông chữ Kanit tải từ Google Fonts nên cần có kết nối mạng để hiển thị đúng phông.
+
+ĐƯA LÊN HOSTING
+Tải nguyên thư mục này lên hosting (ví dụ vào thư mục /du-an trên akacons.vn), giữ nguyên cấu trúc.
+
+THÊM HOẶC ĐỔI ẢNH
+Thay file trong img/<ten-du-an>/ cùng tên. Nếu thêm ảnh mới, cần thêm một dòng
+<button class="gal-item">...</button> tương ứng trong file du-an/<ten-du-an>.html.
+
+LƯU Ý
+Các nút "Tất cả dự án" và logo đang trỏ về index.html trong thư mục này.
+Khi ghép vào website hoàn chỉnh, cần đổi đường dẫn về trang Dự án của website.

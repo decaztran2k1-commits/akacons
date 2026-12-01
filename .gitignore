@@ -27,3 +27,17 @@ next-env.d.ts
 
 .vercel
 .env*
+
+# Local build and verification artifacts
+/.next*/
+/chrome-headless-dom/
+/chrome-headless-profile/
+/chrome-headless-profile-2/
+/chrome-image33-profile/
+/vn-law-check/
+/.vn-law-check/
+/supabase/.temp/
+
+# Local visual QA screenshots
+/live-home.png
+/live-home-ready.png

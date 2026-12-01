@@ -36,9 +36,11 @@
     ".next/dev/types/**/*.ts",
     ".next-preview/types/**/*.ts",
     ".next-localhost/types/**/*.ts",
-    ".next-security-check/types/**/*.ts"
+    ".next-security-check/types/**/*.ts",
+    ".next-live-fix/types/**/*.ts"
   ],
   "exclude": [
-    "node_modules"
+    "node_modules",
+    "vn-law-check"
   ]
 }

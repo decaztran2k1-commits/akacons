@@ -3,17 +3,21 @@ import { createClient } from '@/lib/supabase/server';
 import { requireApiAdmin } from '@/lib/auth/authorization';
 import { liveContentSchema } from '@/lib/validation/admin';
 import { hasAcceptableJsonBody, isSameOrigin, noStoreJson } from '@/lib/security/request';
+import { getPublishedSiteContent, invalidatePublishedSiteContent } from '@/lib/cms/published-site-content';
 
 const SITE_KEY = 'akacons-public-site';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET() {
   try {
-    const supabase = createClient();
-    const { data, error } = await supabase.from('website_live_content').select('content,updated_at').eq('site_key', SITE_KEY).maybeSingle();
-    if (error) throw error;
-    return NextResponse.json({ content: data?.content || {}, updatedAt: data?.updated_at || null });
+    const published = await getPublishedSiteContent();
+    return NextResponse.json(
+      { content: published.content, updatedAt: published.updatedAt },
+      { headers: { 'Cache-Control': 'no-store' } },
+    );
   } catch {
-    return NextResponse.json({ content: {}, updatedAt: null });
+    return NextResponse.json({ content: {}, updatedAt: null }, { headers: { 'Cache-Control': 'no-store' } });
   }
 }
 
@@ -36,6 +40,7 @@ export async function PUT(request: Request) {
     if (!body.content || typeof body.content !== 'object') return NextResponse.json({ error: 'Nội dung xuất bản không hợp lệ.' }, { status: 400 });
     const { error } = await supabase.from('website_live_content').upsert({ site_key: SITE_KEY, content: body.content, updated_at: new Date().toISOString() }, { onConflict: 'site_key' });
     if (error) throw error;
+    invalidatePublishedSiteContent();
     return noStoreJson({ ok: true, publishedAt: new Date().toISOString() });
   } catch (error) {
     console.error('Site content publish failed', error);

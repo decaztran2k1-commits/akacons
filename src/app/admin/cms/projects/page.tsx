@@ -1,0 +1,2 @@
+import {CmsNavigation}from'@/components/cms-navigation';import{CmsProjectsManager}from'@/components/cms-projects-manager';
+export default function Page(){return <main className="cms-page"><header className="cms-header compact"><div><p>QUẢN LÝ NỘI DUNG</p><h1>Dự án</h1><span>Nhập thông tin công trình, ảnh nền và nội dung chia sẻ mạng xã hội.</span></div></header><CmsNavigation/><CmsProjectsManager/></main>}

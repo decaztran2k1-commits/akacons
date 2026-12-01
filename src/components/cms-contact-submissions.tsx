@@ -1,0 +1,13 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+type Submission = { id: string; name: string; phone: string; project: string | null; message: string | null; status: 'new' | 'handled'; created_at: string; handled_at: string | null };
+
+export function CmsContactSubmissions() {
+  const [items, setItems] = useState<Submission[]>([]); const [loading, setLoading] = useState(true); const [error, setError] = useState(''); const [updating, setUpdating] = useState('');
+  const load = async () => { setLoading(true); setError(''); try { const response = await fetch('/api/contact-submissions'); const body = await response.json(); if (!response.ok) throw new Error(body.error); setItems(body.submissions || []); } catch (reason) { setError(reason instanceof Error ? reason.message : 'Không thể tải dữ liệu.'); } finally { setLoading(false); } };
+  useEffect(() => { void load(); }, []);
+  const update = async (id: string, status: Submission['status']) => { setUpdating(id); try { const response = await fetch('/api/contact-submissions', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, status }) }); const body = await response.json(); if (!response.ok) throw new Error(body.error); setItems(current => current.map(item => item.id === id ? { ...item, status, handled_at: status === 'handled' ? new Date().toISOString() : null } : item)); } catch (reason) { setError(reason instanceof Error ? reason.message : 'Không thể cập nhật yêu cầu.'); } finally { setUpdating(''); } };
+  if (loading) return <p className="cms-settings-loading">Đang tải yêu cầu tư vấn…</p>;
+  return <section className="cms-contact-list">{error && <p className="cms-error" role="alert">{error}</p>}{!error && !items.length && <div className="cms-empty-state"><h2>Chưa có yêu cầu tư vấn</h2><p>Thông tin khách gửi từ form Liên hệ sẽ xuất hiện tại đây.</p></div>}{items.map(item => <article key={item.id} className="cms-contact-card"><header><div><span className={`cms-post-status ${item.status === 'handled' ? 'published' : ''}`}>{item.status === 'handled' ? 'Đã xử lý' : 'Mới'}</span><h2>{item.name}</h2></div><time>{new Date(item.created_at).toLocaleString('vi-VN')}</time></header><dl><div><dt>Điện thoại</dt><dd><a href={`tel:${item.phone}`}>{item.phone}</a></dd></div>{item.project && <div><dt>Không gian</dt><dd>{item.project}</dd></div>}{item.message && <div className="full"><dt>Nội dung</dt><dd>{item.message}</dd></div>}</dl><button type="button" onClick={() => update(item.id, item.status === 'handled' ? 'new' : 'handled')} disabled={updating === item.id}>{updating === item.id ? 'Đang cập nhật…' : item.status === 'handled' ? 'Đánh dấu chưa xử lý' : 'Đánh dấu đã xử lý'}</button></article>)}</section>;
+}
