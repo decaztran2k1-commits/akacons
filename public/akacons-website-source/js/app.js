@@ -9,28 +9,51 @@
   const dlIcon = (size) => '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 4v12M6 11l6 6 6-6M5 20h14"/></svg>';
   const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[đĐ]/g, 'd').toLowerCase();
   const anchorToPage = Object.fromEntries(Object.entries(A.PAGES).map(([k, v]) => [v, k]));
+  const isBuilder = new URLSearchParams(location.search).get('builder') === '1';
+  const pageUrl = (page) => isBuilder ? '#' + A.PAGES[page] : page === 'home' ? '/' : '/' + A.PAGES[page];
+  const currentPage = () => anchorToPage[location.hash.slice(1)] || anchorToPage[location.pathname.replace(/^\/+|\/+$/g, '')] || 'home';
 
   const state = { page: 'home', phase: 'idle', slide: 0, step: 0, kcat: 'all', dtab: 'pub', dlog: false, ddept: 0, dq: '', sdFx: 2, sdColor: 1, sdImg: null, sdGen: 'done', sdSplit: 50 };
+  // Keep non-visible hero artwork out of the critical network path. The
+  // original CSS backgrounds made all six full-resolution photos download
+  // before the visitor could interact with the first slide.
+  const heroImages = {
+    'hs-1': 'assets/img/4456a1c3a5062d813eba30ca95fa0bbd.jpg',
+    'hs-2': 'assets/img/1ee1090cd51a3b4db895c12b44d9ab87.jpg',
+    'hs-3': 'assets/img/e9c38272895e47fb3b3a94c9fd039ba0.jpg',
+    'hs-4': 'assets/img/3f04be9747335d9cae9512b49ef14fad.jpg',
+    'hs-5': 'assets/img/d2afd8c129e2ae55bb579aec6acb097d.jpg',
+    'hs-6': 'assets/img/e5d49199a0b0e3e148f2d0eb5808f798.jpg'
+  };
+  const mobileHeroImages = {
+    'hs-1': 'assets/img/ff65fe60da5a9d6ebee75d09ad3cb734.jpg',
+    'hs-2': 'assets/img/ae521c51d9e5575f973c0045ff9dca60.jpg',
+    'hs-3': 'assets/img/a32ff2e8ce9fef0517e6856d483a9930.jpg',
+    'hs-4': 'assets/img/b5d4a63dc4fc572495e87f4c2374b00e.jpg',
+    'hs-5': 'assets/img/1d2a0e680f8a38659b35bc529dfd8d52.jpg',
+    'hs-6': 'assets/img/85b2aa67d2347b92a01b2a4095c95107.jpg'
+  };
+  const projectSlugs = ['vinhomes-royal-island','the-fullton','imperial-palace-da-lat','biet-thu-phu-ninh','khach-san-imperial-lang-son','s-hill-villa','biet-thu-garden-hill','nha-pho-hai-duong'];
 
   /* ---------- Điều hướng ---------- */
   function renderNav() {
-    const link = (n, cls) => '<a href="#' + A.PAGES[n.key] + '" class="' + cls + '" data-nav="' + n.key + '">' + esc(n.label) + '</a>';
+    const link = (n, cls) => '<a href="' + pageUrl(n.key) + '" class="' + cls + '" data-nav="' + n.key + '">' + esc(n.label) + '</a>';
     $('#nav-main').innerHTML = A.NAV.map((n) => link(n, 'nl')).join('');
     $('#nav-mobile').innerHTML = A.NAV.map((n) => link(n, 'mm-link')).join('');
     $('#nav-footer').insertAdjacentHTML('beforeend', A.NAV.map((n) => link(n, 'nl')).join(''));
     const soc = A.SOCIAL.map((s) => s.href === '#'
-      ? '<span class="soc' + (s.text ? ' soc-zalo' : '') + '" aria-label="' + esc(s.label) + '">' + (s.svg || s.text) + '</span>'
+      ? '<span class="soc' + (s.text ? ' soc-zalo' : '') + '" role="img" aria-label="' + esc(s.label) + '">' + (s.svg || s.text) + '</span>'
       : '<a class="soc' + (s.text ? ' soc-zalo' : '') + '" href="' + s.href + '" target="_blank" rel="noopener" aria-label="' + esc(s.label) + '">' + (s.svg || s.text) + '</a>').join('');
     $$('[data-social]').forEach((el) => { el.innerHTML = soc; });
   }
 
   function initStatCounters() {
-    const counters = $$('.about-stat strong[data-count]');
+    const counters = $$('.numbers-stat strong[data-stat-count]');
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const animate = (el) => {
       if (el.dataset.counted) return;
       el.dataset.counted = 'true';
-      const value = $('.count-value', el), target = Number(el.dataset.count), decimals = Number(el.dataset.decimals || 0);
+      const value = $('.count-value', el), target = Number(el.dataset.statCount), decimals = Number(el.dataset.decimals || 0);
       const format = (n) => n.toFixed(decimals).replace('.', ',');
       if (reduceMotion) { value.textContent = format(target); return; }
       const start = performance.now(), duration = 1350;
@@ -88,7 +111,7 @@
   const curtain = $('#curtain');
   function go(p, push) {
     if (!A.PAGES[p] || state.phase !== 'idle') return;
-    if (push) history.pushState(null, '', '#' + A.PAGES[p]);
+    if (push) history.pushState(null, '', pageUrl(p));
     if (p === state.page) { closeOverlays(); scrollTop(); return; }
     closeOverlays();
     $('#root').classList.remove('first');
@@ -104,19 +127,26 @@
   }
 
   document.addEventListener('click', (e) => {
-    const a = e.target.closest('a[href^="#"]');
+    const a = e.target.closest('a[data-nav],a[href^="#"],a[href^="/"]');
     if (!a) return;
-    const p = anchorToPage[a.getAttribute('href').slice(1)];
+    const href = a.getAttribute('href') || '';
+    const p = a.dataset.nav || anchorToPage[href.replace(/^#|^\/+|\/+$/g, '')];
     if (!p) { if (a.getAttribute('href') === '#') e.preventDefault(); return; }
     e.preventDefault();
     go(p, true);
   });
-  window.addEventListener('popstate', () => go(anchorToPage[location.hash.slice(1)] || 'home', false));
+  window.addEventListener('popstate', () => go(currentPage(), false));
   window.addEventListener('scroll', updateStoryProgress, { passive: true });
   window.addEventListener('resize', updateStoryProgress, { passive: true });
 
   /* ---------- Menu và tìm kiếm ---------- */
-  function setMenu(open) { $('#mmenu').hidden = !open; }
+  function setMenu(open) {
+    const menu = $('#mmenu');
+    menu.hidden = !open;
+    document.documentElement.classList.toggle('menu-open', open);
+    $$('[data-action="toggle-menu"]').forEach((button) => button.setAttribute('aria-expanded', String(open)));
+    if (open) menu.scrollTop = 0;
+  }
   function setSearch(open) {
     $('#srch').hidden = !open;
     if (open) { setMenu(false); const q = $('#site-q'); q.value = ''; renderSearch(); q.focus(); }
@@ -131,7 +161,7 @@
     { type: 'Trang', title: 'Dữ liệu và tài liệu tải về', desc: 'Hồ sơ năng lực, quy trình, chính sách bảo hành', page: 'data' },
     { type: 'Trang', title: 'Tuyển dụng', desc: 'Làm việc tại AKACONS, nhóm vị trí, gửi hồ sơ ứng tuyển', page: 'careers' },
     { type: 'Công cụ', title: 'Surface Studio', desc: 'Phối thử sơn hiệu ứng lên ảnh công trình bằng AI', page: 'studio' },
-    { type: 'Liên hệ', title: 'Liên hệ và đăng ký khảo sát', desc: 'Hotline 0568.717.712 · lienhe@akacons.vn · 18BT1-X2 Bắc Linh Đàm, Hà Nội', page: 'contact' }
+    { type: 'Liên hệ', title: 'Liên hệ và đăng ký khảo sát', desc: 'Hotline 0568.712.712 · lienhe@akacons.vn · 18BT1-X2 Bắc Linh Đàm, Hà Nội', page: 'contact' }
   ]
     .concat(A.PROJECTS.map((p) => ({ type: 'Dự án', title: p.name, desc: p.place + ' · ' + p.effect + ' · ' + p.area + ' m²', page: 'projects' })))
     .concat(A.EFFECTS.map((f) => ({ type: 'Hiệu ứng', title: f.name, desc: f.used ? 'Đã thi công: ' + f.used : 'Dòng sơn hiệu ứng AKACONS thi công', page: 'services' })))
@@ -148,9 +178,9 @@
     const res = IDX.filter((it) => norm(it.title + ' ' + it.desc + ' ' + it.type).includes(q)).slice(0, 14);
     $('#sr-count').textContent = res.length
       ? res.length + ' kết quả cho “' + raw.trim() + '”'
-      : 'Không tìm thấy kết quả cho “' + raw.trim() + '”. Thử từ khóa khác hoặc liên hệ hotline 0568.717.712.';
+      : 'Không tìm thấy kết quả cho “' + raw.trim() + '”. Thử từ khóa khác hoặc liên hệ hotline 0568.712.712.';
     $('#sr-results').innerHTML = res.map((r) =>
-      '<a href="#' + A.PAGES[r.page] + '" class="sr-item"><span class="sr-type">' + esc(r.type) + '</span>' +
+      '<a href="' + pageUrl(r.page) + '" class="sr-item"><span class="sr-type">' + esc(r.type) + '</span>' +
       '<span style="flex: 1;"><span class="sr-t" style="display: block;">' + esc(r.title) + '</span><span style="display: block; margin-top: 4px; font-size: 14px; line-height: 22px; color: #B7C2D4;">' + esc(r.desc) + '</span></span>' +
       '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3FB8B5" stroke-width="1.5" aria-hidden="true" style="flex: none; align-self: center;"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>').join('');
   }
@@ -175,7 +205,19 @@
 
   function updateHero() {
     const hi = state.slide;
-    $$('#hero-bgs .hs').forEach((el, i) => { const on = i === hi; el.classList.toggle('is-active', on); el.style.opacity = on ? 1 : 0; el.style.transform = 'scale(' + (on ? 1 : 1.08) + ')'; });
+    $$('#hero-bgs .hs').forEach((el, i) => {
+      const on = i === hi;
+      el.classList.toggle('is-active', on);
+      el.style.opacity = on ? 1 : 0;
+      el.style.transform = 'scale(' + (on ? 1 : 1.08) + ')';
+      if (on) {
+        const cls = Array.from(el.classList).find((name) => heroImages[name]);
+        if (cls) {
+          const images = window.matchMedia('(max-width:820px) and (orientation:portrait)').matches ? mobileHeroImages : heroImages;
+          el.style.backgroundImage = 'url("' + (el.dataset.liveImage || images[cls]) + '")';
+        }
+      }
+    });
     $$('#hero-texts .st').forEach((el, i) => {
       const on = i === hi;
       el.style.opacity = on ? 1 : 0;
@@ -239,13 +281,13 @@
   function renderMarquee() {
     const P = A.PROJECTS;
     $('#pj-track').innerHTML = P.concat(P).map((p, i) =>
-      '<article class="pj-card"' + (i >= P.length ? ' aria-hidden="true"' : '') + '>' +
+      '<a class="pj-card" href="/du-an/' + projectSlugs[i % P.length] + '"' + (i >= P.length ? ' aria-hidden="true" tabindex="-1"' : '') + '>' +
       '<div class="pj-img"><img src="' + p.img + '" alt="' + esc(p.name) + '" loading="lazy"></div><div class="pj-shade"></div>' +
       '<div class="pj-info"><div style="font-size: 12px; letter-spacing: 0.2em; text-transform: uppercase; color: #3FB8B5;">' + esc(p.kind) + '</div>' +
       '<div style="margin-top: 10px; font-size: 30px; line-height: 36px; font-weight: 200; color: #FFFFFF;">' + esc(p.name) + '</div>' +
       '<div style="margin-top: 6px; font-size: 15px; color: #D5DCE6;">' + esc(p.place) + '</div>' +
       '<div class="pj-meta"><span style="font-size: 14px; line-height: 20px; color: #D5DCE6;">' + esc(p.effect) + '</span>' +
-      '<span style="text-align: right; white-space: nowrap;"><span style="display: block; font-size: 26px; line-height: 30px; font-weight: 200; color: #FFFFFF;">' + p.area + '<span style="font-size: 14px; font-weight: 300; margin-left: 4px; color: #D5DCE6;">m²</span></span><span style="font-size: 12px; color: #B7C2D4;">sơn hiệu ứng</span></span></div></div></article>').join('');
+      '<span style="text-align: right; white-space: nowrap;"><span style="display: block; font-size: 26px; line-height: 30px; font-weight: 200; color: #FFFFFF;">' + p.area + '<span style="font-size: 14px; font-weight: 300; margin-left: 4px; color: #D5DCE6;">m²</span></span><span style="font-size: 12px; color: #B7C2D4;">sơn hiệu ứng</span></span></div></div></a>').join('');
     const mq = $('#pj-marquee'), track = $('#pj-track');
     const resume = () => { track.style.animationPlayState = 'running'; };
     mq.addEventListener('mousemove', (e) => { if (e.movementX || e.movementY) track.style.animationPlayState = 'paused'; });
@@ -296,14 +338,14 @@
       '<div class="fx-row rv"><span style="font-size: 13px; color: #3FB8B5; letter-spacing: 0.1em; min-width: 28px;">' + pad(i) + '</span>' +
       '<span style="flex: 1;"><span class="fx-name" style="display: block; font-size: 26px; line-height: 34px; font-weight: 200; color: #F4F6F9;">' + esc(f.name) + '</span>' +
       (f.used ? '<span style="display: block; margin-top: 6px; font-size: 14px; color: #B7C2D4;">Đã thi công: ' + esc(f.used) + '</span>' : '') + '</span></div>').join('');
-    $('#project-cards').innerHTML = A.PROJECTS.map((c) =>
-      '<article class="pg-card card rv"><div class="zoom"><img src="' + c.img + '" alt="' + esc(c.name) + '" loading="lazy"></div><div style="padding: 32px 36px 28px;">' +
+    $('#project-cards').innerHTML = A.PROJECTS.map((c, i) =>
+      '<a class="pg-card card rv" href="/du-an/' + projectSlugs[i] + '" aria-label="Xem chi tiết dự án ' + esc(c.name) + '"><div class="zoom"><img src="' + c.img + '" alt="' + esc(c.name) + '" loading="lazy"></div><div style="padding: 32px 36px 28px;">' +
       '<div style="font-size: 12px; letter-spacing: 0.2em; text-transform: uppercase; color: #3FB8B5;">' + esc(c.kind) + '</div>' +
       '<h2 style="margin: 10px 0 0; font-size: 34px; line-height: 40px; font-weight: 200; color: #FFFFFF;">' + esc(c.name) + '</h2>' +
       '<p style="margin: 8px 0 24px; font-size: 15px; color: #B7C2D4;">' + esc(c.place) + '</p>' +
       '<div class="pg-row"><span style="color: #B7C2D4;">Hiệu ứng</span><span style="color: #F4F6F9; text-align: right;">' + esc(c.effect) + '</span></div>' +
       '<div class="pg-row"><span style="color: #B7C2D4;">Diện tích sơn hiệu ứng</span><span style="color: #FFFFFF; font-size: 20px; font-weight: 300;">' + c.area + '<span style="font-size: 13px; margin-left: 3px; color: #D5DCE6;">m²</span></span></div>' +
-      '<div class="pg-row"><span style="color: #B7C2D4;">Thông tin</span><span style="color: #F4F6F9; text-align: right;">' + esc(c.owner) + '</span></div></div></article>').join('');
+      '<div class="pg-row"><span style="color: #B7C2D4;">Thông tin</span><span style="color: #F4F6F9; text-align: right;">' + esc(c.owner) + '</span></div></div></a>').join('');
     $('#roles').innerHTML = A.ROLES.map((n, i) =>
       '<div class="fx-row rv"><span style="font-size: 13px; color: #3FB8B5; letter-spacing: 0.1em; min-width: 28px;">' + pad(i) + '</span><span class="fx-name" style="font-size: 22px; line-height: 30px; font-weight: 200; color: #F4F6F9;">' + esc(n) + '</span></div>').join('');
   }
@@ -431,6 +473,36 @@
   });
 
   /* ---------- Khởi động ---------- */
+  /* Send the two public lead forms to the CMS. */
+  function bindLeadForm(inputId, kind) {
+    const input = document.getElementById(inputId), form = input && input.closest('form');
+    if (!form) return;
+    const button = form.querySelector('button.btn-solid');
+    if (!button) return;
+    const show = (text, error) => {
+      let message = form.querySelector('[data-lead-message]');
+      if (!message) { message = document.createElement('p'); message.dataset.leadMessage = ''; message.style.margin = '0'; message.style.fontSize = '14px'; form.appendChild(message); }
+      message.textContent = text; message.style.color = error ? '#ff9b91' : '#85e2c7';
+    };
+    button.addEventListener('click', async () => {
+      const name = input.value.trim(), phone = form.querySelector('input[type="tel"]')?.value.trim();
+      if (!name || !phone) { show('Vui lòng nhập họ tên và số điện thoại.', true); return; }
+      button.disabled = true;
+      try {
+        const select = form.querySelector('select')?.value || '';
+        const area = form.querySelector('#f-area')?.value;
+        const project = kind === 'career' ? `Ứng tuyển: ${select}` : `${select}${area ? ` · ${area} m²` : ''}`;
+        const message = kind === 'career' ? 'Khách để lại thông tin ứng tuyển trên website.' : (form.querySelector('textarea')?.value || '');
+        const response = await fetch('/api/contact-submissions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, phone, project, message }) });
+        const body = await response.json();
+        if (!response.ok) throw new Error(body.error || 'Chưa thể gửi yêu cầu.');
+        form.reset(); show('Đã gửi thành công. AKACONS sẽ liên hệ sớm.', false);
+      } catch (error) { show(error.message || 'Chưa thể gửi yêu cầu.', true); } finally { button.disabled = false; }
+    });
+  }
+  bindLeadForm('f-name', 'consultation');
+  bindLeadForm('c-name', 'career');
+
   renderNav();
   renderHero();
   renderMarquee();
@@ -442,7 +514,14 @@
   renderStudio();
   initStatCounters();
   $('#footer-year').textContent = new Date().getFullYear();
-  showPage(anchorToPage[location.hash.slice(1)] || 'home');
+  const initialPage = currentPage();
+  showPage(initialPage);
+  // Convert old shared hash links while retaining hashes in the builder iframe.
+  if (!isBuilder && location.hash) history.replaceState(null, '', pageUrl(initialPage));
+  $$('a[href^="#"]').forEach((link) => {
+    const page = anchorToPage[(link.getAttribute('href') || '').slice(1)];
+    if (page) link.setAttribute('href', pageUrl(page));
+  });
   updateStoryProgress();
   if (location.hash) scrollTop();
   setTimeout(() => $('#root').classList.remove('first'), 900);
